@@ -1,0 +1,29 @@
+description: Ultralytics YOLO11n model trained on /content/work/data/data.yaml
+author: Ultralytics
+date: '2026-11-30T14:01:10.379738'
+version: 8.4.60
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: detect
+batch: 1
+imgsz:
+- 480
+- 480
+names:
+  0: bola
+  1: tiang_gawang
+  2: titik_penalti
+  3: titik_tengah
+  4: sudut_lapangan
+  5: robot
+args:
+  data: null
+  batch: 1
+  fraction: 1.0
+  half: false
+  int8: false
+  dynamic: false
+  nms: false
+channels: 3
+end2end: false

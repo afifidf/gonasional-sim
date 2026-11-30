@@ -17,6 +17,9 @@ setup(
             glob(os.path.join('launch', '*.launch.py'))),
         (os.path.join('share', package_name, 'config'),
             glob(os.path.join('config', '*.yaml'))),
+        # Model YOLO simulasi (lapangan KRSBI Webots); bringup vision:=yolo memakainya.
+        (os.path.join('share', package_name, 'model', 'sim_krsbi_openvino_model'),
+            glob(os.path.join('model', 'sim_krsbi_openvino_model', '*'))),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
