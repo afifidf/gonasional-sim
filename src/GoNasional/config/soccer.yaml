@@ -7,8 +7,10 @@
     field:
       length: 9.0
       width: 6.0
-      goal_width: 2.6             # KRSBI-H / RoboCup KidSize
-      penalty_mark_distance: 1.5
+      # KRSBI Humanoid (Buku Pedoman KRI 2023/2024, Tabel 2): goal 2.6 m wide,
+      # penalty mark 2.1 m from the goal line (RoboCup KidSize uses 1.5 m).
+      goal_width: 2.6
+      penalty_mark_distance: 2.1
     camera:
       width: 450                  # frame size used by main_vision / /obj_detect
       height: 337
