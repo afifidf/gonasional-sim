@@ -1,9 +1,8 @@
 # Overrides for the Webots simulation (aroc_sim_bridge, world:=field).
 /**:
   ros__parameters:
-    field:
-      goal_width: 1.6             # RobotstadiumSoccerField posts at y = +-0.8 m
-      penalty_mark_distance: 1.3
+    # Field: none. The Webots world (aroc_sim_bridge KrsbiField) has the KRSBI
+    # sizes of soccer.yaml, so simulation and robot share one field model.
     camera:
       hfov_deg: 78.0              # Camera fieldOfView 1.3613 rad in RobotisOp3.proto
       source_width: 640           # 16:9 like the C920, squashed to 450x337 by main_vision
