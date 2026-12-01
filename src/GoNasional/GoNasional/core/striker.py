@@ -48,15 +48,9 @@ class StrikerConfig:
     search_wait_s: float = 4.0         # let the head scan before the body turns
     search_wz: float = 0.35
 
-    # Glancing away from the ball to pick up landmarks. Chasing and orbiting
-    # the ball keeps the head on it, so without glances the pose is dead
-    # reckoning only (sim with YOLO: striker error median ~1 m, up to 2.4 m).
-    # Every glance_period_s while not localized or not TRACKING, otherwise
-    # every glance_period_tracking_s (0 = never). A far ball is chased while
-    # glancing; near the ball (align) the robot stops for the glance.
+    # Glancing away from the ball to pick up landmarks while not localized.
     glance_min_ball_distance: float = 1.2
     glance_period_s: float = 8.0
-    glance_period_tracking_s: float = 15.0
     glance_duration_s: float = 3.0
 
     post_margin: float = 0.35
@@ -80,8 +74,6 @@ class Blackboard:
     kickoff_ours: bool = False
     pose: tuple = (0.0, 0.0, 0.0)
     localized: bool = False
-    # aroc_interfaces/WorldModel localization_state: 0 TRACKING, 1 UNCERTAIN, 2 LOST.
-    loc_state: int = 0
     ball_known: bool = False
     ball_visible: bool = False
     ball_robot: tuple = (0.0, 0.0)
@@ -198,22 +190,6 @@ class Striker:
             # shoot along the field's +x axis, as the legacy yaw logic did.
             aim = 0.0
         return wrap(aim - bb.pose[2])
-
-    def _glancing(self, bb):
-        """Return True while a landmark glance is due or running (head on scan)."""
-        c = self.cfg
-        unsure = not bb.localized or bb.loc_state != 0
-        period = c.glance_period_s if unsure else c.glance_period_tracking_s
-        if self._glance_start == -math.inf and not unsure:
-            # Well localized at the first chance: the first glance waits a period.
-            self._glance_start = bb.now - c.glance_duration_s
-        since = bb.now - self._glance_start
-        if since < c.glance_duration_s:
-            return True
-        if period > 0.0 and since > period:
-            self._glance_start = bb.now
-            return True
-        return False
 
     def _limit(self, vx, vy, wz):
         c = self.cfg
@@ -333,13 +309,6 @@ class Striker:
         elif not self._aligned and abs(aim_err) < c.aim_tol:
             self._aligned = True
 
-        if self._glancing(bb):
-            # Stand still and look for landmarks: the aim depends on the pose,
-            # and a still head gives frames the landmark gate accepts.
-            bb.head_mode = 'scan'
-            bb.cmd = (0.0, 0.0, 0.0)
-            return None
-
         if not self._aligned:
             # Circle the ball while facing it. To rotate the shot direction
             # counter-clockwise the robot has to step to its right, and back.
@@ -374,6 +343,11 @@ class Striker:
         bb.cmd = self._limit(speed, 0.0, c.k_turn * heading)
         bb.debug = {'aim_err': aim_err, 'dist': dist}
 
-        if dist > c.glance_min_ball_distance and self._glancing(bb):
-            bb.head_mode = 'scan'
+        if not bb.localized and dist > c.glance_min_ball_distance:
+            since = bb.now - self._glance_start
+            if since > c.glance_period_s:
+                self._glance_start = bb.now
+                since = 0.0
+            if since < c.glance_duration_s:
+                bb.head_mode = 'scan'
         return None
