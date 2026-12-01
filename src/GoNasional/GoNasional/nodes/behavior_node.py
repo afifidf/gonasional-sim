@@ -230,6 +230,7 @@ class BehaviorNode(Node):
             kickoff_ours=kickoff_ours,
             pose=pose,
             localized=wm.localized,
+            loc_state=wm.localization_state,
             ball_known=ball_known,
             ball_visible=wm.ball_visible,
             ball_robot=ball_robot,

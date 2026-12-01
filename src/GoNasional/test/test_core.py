@@ -302,3 +302,62 @@ def test_head_scan_holds_still_at_stops():
         prev = (pan, tilt)
     assert still > 250                           # most of the time the camera is steady
     assert max(pans) > 1.1 and min(pans) < -1.1  # and the whole width is still covered
+
+
+def _near_ball_tick(striker, t, loc_state, localized=True):
+    # Ball 0.4 m ahead, robot facing away from the goal: the striker aligns.
+    return striker.tick(now=t, motion_state='WALKING', playing=True,
+                        pose=(0.0, 0.0, math.pi), localized=localized,
+                        loc_state=loc_state, ball_known=True, ball_visible=True,
+                        ball_robot=(0.4, 0.0), ball_field=(-0.4, 0.0))
+
+
+def test_striker_glances_near_ball_when_uncertain():
+    from GoNasional.core.striker import Striker
+    s = Striker(FieldModel())
+    c = s.cfg
+    glancing, t = [], 0.0
+    while t < 20.0:
+        bb = _near_ball_tick(s, t, loc_state=1)
+        assert bb.active_leaf == 'align_to_goal'
+        if bb.head_mode == 'scan':
+            assert bb.cmd == (0.0, 0.0, 0.0)          # stands still while looking
+        glancing.append(bb.head_mode == 'scan')
+        t += 0.1
+    frac = sum(glancing) / len(glancing)
+    expected = c.glance_duration_s / c.glance_period_s
+    assert glancing[0]                                # uncertain: glance right away
+    assert abs(frac - expected) < 0.1
+
+
+def test_striker_glances_rarely_when_tracking():
+    from GoNasional.core.striker import Striker
+    s = Striker(FieldModel())
+    c = s.cfg
+    modes, t = [], 0.0
+    while t < 2.0 * c.glance_period_tracking_s:
+        modes.append(_near_ball_tick(s, t, loc_state=0).head_mode)
+        t += 0.1
+    assert modes[0] == 'track'                       # no glance at the first chance
+    starts = sum(1 for a, b in zip(modes, modes[1:]) if a == 'track' and b == 'scan')
+    assert starts == 2
+
+
+def test_head_returns_to_ball_after_glance():
+    h = HeadController()
+    h.reset(0.0, -0.3)
+    t = 0.0
+    for _ in range(40):                              # track a low ball to the left
+        t += 0.066
+        h.observe(0.5 - h.pan, -1.0 - h.tilt, t)
+        h.update(t)
+    ball_pose = (h.pan, h.tilt)
+    h.set_mode('scan')
+    for _ in range(20):
+        t += 0.05
+        h.update(t)
+    assert abs(h.tilt - max(h.scan_rows)) < 1e-6     # glance looks up, not at the grass
+    h.set_mode('track')
+    t += 0.05
+    assert h.update(t) == ball_pose                  # straight back, no search
+    assert not h.scanning

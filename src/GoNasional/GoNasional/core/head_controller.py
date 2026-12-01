@@ -42,6 +42,11 @@ class HeadController:
         self._stop_target = None
         self._dwell_until = None
         self._measured = None
+        # Head pose on the ball when a glance (track -> scan) started; the
+        # head goes back there instead of searching from the scan pose.
+        self._track_pose = None
+        self._restore = False
+        self._scan_from_top = False
 
         self.mode = 'track'
         self.pan = 0.0
@@ -60,8 +65,22 @@ class HeadController:
         self._last_tick = None
 
     def set_mode(self, mode):
-        if mode in ('track', 'scan', 'center'):
-            self.mode = mode
+        if mode not in ('track', 'scan', 'center') or mode == self.mode:
+            return
+        if self.mode == 'track' and mode == 'scan':
+            # A glance: start on the top row, where goalposts and penalty marks
+            # are. Starting from the nearest row (the ball is often at the feet)
+            # spent the whole glance looking at the grass.
+            self._track_pose = (self.pan, self.tilt)
+            self._scan_from_top = True
+            self.scanning = False
+        elif mode == 'track' and self._track_pose is not None:
+            self.pan, self.tilt = self._track_pose
+            self.scanning = False
+            self._restore = True
+        if mode == 'center':
+            self._track_pose = None
+        self.mode = mode
 
     def observe(self, offset_pan, offset_tilt, stamp):
         """Ball offset from the optical axis (rad, left/up positive) at `stamp`."""
@@ -94,6 +113,12 @@ class HeadController:
                                        self.scan_tilt_rate * dt)
             return self.pan, self.tilt
 
+        if self._restore:
+            # Back from a glance: hold the old ball pose for lost_hold_s so the
+            # ball can be found again before falling back to a scan.
+            self._restore = False
+            self._track_pose = None
+            self._last_seen = now
         ball_fresh = (self._last_seen is not None
                       and now - self._last_seen <= self.lost_hold_s)
         if self.mode == 'track' and ball_fresh:
@@ -107,6 +132,9 @@ class HeadController:
             self._scan_dir = -1.0 if self.pan > 0.0 else 1.0
             self._row = min(range(len(self.scan_rows)),
                             key=lambda i: abs(self.scan_rows[i] - self.tilt))
+            if self._scan_from_top:
+                self._row = max(range(len(self.scan_rows)), key=lambda i: self.scan_rows[i])
+                self._scan_from_top = False
             self._stop_target = None
             self._dwell_until = None
 
